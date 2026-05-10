@@ -9,7 +9,7 @@ To use:
 - Add a 3-bit (or more) "rgb" output to the top level
 */
 
-module hvsync_generator(clk, reset, hsync, vsync, display_on, hpos, vpos);
+module hvsync_generator(clk, reset, hsync, vsync, display_on, hpos, vpos,vmaxxed);
 
   input clk;
   input reset;
@@ -17,6 +17,7 @@ module hvsync_generator(clk, reset, hsync, vsync, display_on, hpos, vpos);
   output display_on;
   output reg [9:0] hpos;
   output reg [9:0] vpos;
+  output vmaxxed;
 
   // declarations for TV-simulator sync parameters
   // horizontal constants
