@@ -1,30 +1,35 @@
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
 
-# Sanity Bouncing Box - Tiny Tapeout 26a Demoscene Entry
+# Katomata - 1D Cellular Automata
 
-A minimal [Tiny Tapeout](https://tinytapeout.com) demoscene entry that
-generates a 640x480 @ 60 Hz VGA signal and draws a white square bouncing
-around a dark-blue background.
+A [Tiny Tapeout](https://tinytapeout.com) demoscene entry that
+visualizes Wolfram's *Elementary Cellular Automata* on a 640x480 @ 60 Hz
+VGA frame. The design continuously cycles through **all 256 rules
+(rule 0 through rule 255)**, displaying the time evolution of each rule
+for roughly 1.67 seconds before advancing to the next one.
 
-- Top module: `tt_um_sanity_bouncing_box`
+- Top module: `tt_um_katomata`
 - Pixel clock: 25.175 MHz
 - Output: [TinyVGA Pmod](https://github.com/mole99/tiny-vga) (6-bit RGB + HSYNC + VSYNC)
-- VGA timing comes from the standard `hvsync_generator` module taken from the
-  [TinyTapeout vga-playground](https://github.com/TinyTapeout/vga-playground/blob/main/src/examples/common/hvsync_generator.v).
+- VGA timing: standard 640x480@60Hz, based on the
+  [TinyTapeout vga-playground hvsync_generator](https://github.com/TinyTapeout/vga-playground/blob/main/src/examples/common/hvsync_generator.v).
 
-See [docs/info.md](docs/info.md) for a longer description and testing
-instructions.
+See [docs/info.md](docs/info.md) for the project datasheet.
 
-## How to run the simulation locally
+## Run the simulation locally
 
 ```sh
+python3 -m venv .venv-tt
+source .venv-tt/bin/activate
+pip install -r test/requirements.txt
+
 cd test
 make -B
 ```
 
-This runs the cocotb smoke test against the RTL with Icarus Verilog. The
-test checks that the design comes out of reset and that the VGA HSYNC
-output pulses, which proves the pixel/line counters are running.
+This compiles `src/project.v` + `src/hvsync_generator.v` + `test/tb.v`
+with Icarus Verilog and runs the cocotb smoke test, which verifies that
+the design comes out of reset and HSYNC pulses correctly.
 
 ## What is Tiny Tapeout?
 
@@ -39,4 +44,5 @@ a real chip. To learn more and get started, visit
 - [Digital design lessons](https://tinytapeout.com/digital_design/)
 - [TinyVGA Pmod](https://github.com/mole99/tiny-vga)
 - [Demoscene competition](https://tinytapeout.com/competitions/demoscene)
+- [Wolfram's elementary cellular automata](https://mathworld.wolfram.com/ElementaryCellularAutomaton.html)
 - [Join the community](https://tinytapeout.com/discord)

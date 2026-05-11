@@ -7,13 +7,13 @@ from cocotb.triggers import ClockCycles
 
 
 @cocotb.test()
-async def test_bouncebox(dut):
-    """Smoke test for the VGA bouncing-box demoscene design.
+async def test_katomata(dut):
+    """Smoke test for the Katomata 1D cellular automata VGA design.
 
-    We just want to make sure the design comes out of reset, the VGA
-    sync outputs toggle (proving the pixel/line counters are running),
-    and a few non-blanking pixels are produced. Pixel-accurate
-    verification is out of scope here.
+    We just want to make sure the design comes out of reset and the VGA
+    sync outputs toggle (proving the pixel/line counters inside
+    `hvsync_generator` are running). Pixel-accurate verification of the
+    cellular automata rules is out of scope here.
     """
 
     dut._log.info("Start")

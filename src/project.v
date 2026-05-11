@@ -1,11 +1,11 @@
   /*
-  * Copyright (c) 2024 Uri Shaked
+  * Copyright (c) 2026 kavsdev
   * SPDX-License-Identifier: Apache-2.0
   */
 
   `default_nettype none
 
-  module tt_um_sanity_bouncing_box(
+  module tt_um_katomata(
     input  wire [7:0] ui_in,    // Dedicated inputs
     output wire [7:0] uo_out,   // Dedicated outputs
     input  wire [7:0] uio_in,   // IOs: Input path
@@ -16,23 +16,27 @@
     input  wire       rst_n     // reset_n - low to reset
   );
   
-  localparam AL_COLOR = 6'b110100 ;
-  localparam BG_COLOR = 6'b000000 ;
+  // localparam AL_COLOR1 = 6'b110100 ;
+  // localparam AL_COLOR2 = 6'b110000 ;
+  // localparam BG_COLOR = 6'b000000 ;
+  // localparam BG_COLOR = ~AL_COLOR1 ;
   localparam HRES = 640;
   // localparam VRES = 480;
   localparam CELL_WIDTH = 20 ;
   localparam CELL_HEIGHT = 20 ;
   localparam CANVAS_COLS = HRES/CELL_WIDTH; //32
   // localparam CANVAS_ROWS = VRES/CELL_HEIGHT; //24
-  // localparam BUFFER_INIT = 32'h00010000; //24 
+  localparam BUFFER_INIT = 32'h00010000; //24 
   localparam SPEED = 5'd2;
+  localparam MAXFRAME = 10'd100;
+  localparam INDICATOR_WIDTH = 4*CELL_WIDTH;
   
     // VGA signals
     wire hsync;
     wire vsync;
-    wire [1:0] R;
-    wire [1:0] G;
-    wire [1:0] B;
+    reg [1:0] R;
+    reg [1:0] G;
+    reg [1:0] B;
     wire video_active;
     wire [9:0] pix_x;
     wire [9:0] pix_y;
@@ -61,10 +65,15 @@
 
 
     wire [4:0] w_counterh_outer;
-    // wire [4:0] offset_count;
-    // wire [4:0] frames_count;
+    wire [9:0] frame_count;
+    wire framecounter_hit;
+    wire [4:0] hcountinner_count;
+    wire hcountouter_hit;
     wire w_counterh_inner_hit;
     wire w_posedge_vmaxxed;
+    reg [7:0] rule_reg;
+    reg reverse_reg;
+
     // wire w_offset_hit;
 
     neg_edge_detect video_active_edge (.clk(clk), .rst_n(rst_n), .signal(video_active), .detected_edge(nededge_video_active));
@@ -74,18 +83,20 @@
 
 
 
-    counter_gen #(.MAXVAL(CELL_WIDTH))  hcountinner (.clk(clk),.rst_n(rst_n),.enable(video_active),.hit(w_counterh_inner_hit));
-    counter_gen #(.MAXVAL(CANVAS_COLS)) hcountouter (.clk(clk),.rst_n(rst_n),.enable(w_counterh_inner_hit),.count(w_counterh_outer));
+    counter_gen #(.MAXVAL(CELL_WIDTH))  hcountinner (.clk(clk),.rst_n(rst_n),.enable(video_active),.count(hcountinner_count),.hit(w_counterh_inner_hit));
+    counter_gen #(.MAXVAL(CANVAS_COLS)) hcountouter (.clk(clk),.rst_n(rst_n),.enable(w_counterh_inner_hit),.count(w_counterh_outer),.hit(hcountouter_hit));
     // counter_gen #(.MAXVAL(CELL_WIDTH))  offsetcounter (.clk(clk),.rst_n(rst_n),.enable(posedge_vsync),.count(offset_count),.hit(w_offset_hit));
-    // counter_gen #(.MAXVAL(20))  framecounter (.clk(clk),.rst_n(rst_n),.enable(w_posedge_vmaxxed),.count(frames_count));
+    counter_gen #(.MAXVAL(MAXFRAME),.WIDTH(10))  framecounter (.clk(clk),.rst_n(rst_n),.enable(w_posedge_vmaxxed),.count(frame_count),.hit(framecounter_hit));
 
 
 
     always @ (posedge clk) begin
       if(~rst_n) begin 
         counterv <= 5'd0;
-        buffer   <= 32'h00010000;;
+        buffer   <= BUFFER_INIT;
         buffer2  <= 32'd0;
+        rule_reg <= 8'd30;
+        reverse_reg <= 0;
       end
       else begin
         if(nededge_video_active) begin
@@ -94,15 +105,26 @@
             counterv <= 0;
             buffer <= next_buffer;
 
-          end
+          end 
           else begin
             counterv <= counterv +1; 
           end
 
         end
         else if ((pix_y==10'd480)&&(pix_x==0) ) begin
-          // buffer <= BUFFER_INIT;
-          buffer <= buffer2;
+          if(frame_count==MAXFRAME-1) begin
+            rule_reg <= rule_reg + 1;
+            buffer <= BUFFER_INIT;
+          end
+          else if (frame_count == MAXFRAME/2-1) begin
+            buffer <= ~buffer;
+            reverse_reg <= ~reverse_reg;
+          end
+          else begin
+            buffer <= buffer2;
+          end
+          // buffer <= frame_count==10'd99 ? ~buffer2: buffer2; 
+          // rule_reg <= frame_count == 10'd199 ? rule_reg+1 : rule_reg;
           counterv <= counterv + SPEED == 5'd20  ? 0 : counterv + SPEED; 
         end
       end
@@ -121,6 +143,7 @@
   
     automata_engine ae(
       .current_buffer(buffer),
+      .rule(rule_reg) ,
       .next_buffer(next_buffer)
     );
   
@@ -130,15 +153,55 @@
   //   // counterv = 0;
   //   // counterh = 0;
   // end
+
+  wire [5:0] fg_color1 = reverse_reg?  rule_reg[5:0]:rule_reg[7:2];
+  // wire [5:0] bg_color1 = ~rule_reg[5:0];
+  // wire [5:0] bg_color1 = {~rule_reg[7]^~rule_reg[6],~rule_reg[5:2], ~rule_reg[1]^~rule_reg[0]};
+  wire [5:0] bg_color1 = reverse_reg?  ~rule_reg[5:0]:~rule_reg[7:2];
+
+  wire xborder = pix_x == INDICATOR_WIDTH-1 || pix_x == INDICATOR_WIDTH*2-1 || pix_x == INDICATOR_WIDTH*3-1 
+                || pix_x == INDICATOR_WIDTH*4-1 ||pix_x == INDICATOR_WIDTH*5-1 || pix_x == INDICATOR_WIDTH*6-1
+                || pix_x == INDICATOR_WIDTH*7-1;
+
+  always @ (*) begin
+    if(video_active) begin
+      if(pix_y>10'd460) begin
+
+        R = !(xborder) ? rule_reg[3'd7 -w_counterh_outer[4:2]] ? 2'b11 : 2'b00 : 2'b11;
+        G = !(xborder) ? rule_reg[3'd7 -w_counterh_outer[4:2]] ? 2'b11 : 2'b00 : 2'b01;
+        B = !(xborder) ? rule_reg[3'd7 -w_counterh_outer[4:2]] ? 2'b11 : 2'b00 : 2'b00;
+      end
+      else if(buffer[w_counterh_outer]) begin
+        // R = fg_color1[5:4];
+        // G = fg_color1[3:2];
+        // B = fg_color1[1:0];    
+
+        R = fg_color1[5:4];
+        G = fg_color1[3:2];
+        B = fg_color1[1:0];      
+      end
+      else begin
+        R = {bg_color1[5], pix_y[6]};
+        G = {pix_y[6],bg_color1[3]};
+        B = {bg_color1[1],pix_y[6]}; 
+      end
+    end
+    else begin
+    R = 2'b00;
+    G = 2'b00;
+    B = 2'b00;
+    end
+  end
     
   
-    assign R = video_active ? (buffer[w_counterh_outer] ? AL_COLOR[5:4] : BG_COLOR[5:4]):2'b00 ;
-    assign G = video_active ? (buffer[w_counterh_outer] ? AL_COLOR[3:2] : BG_COLOR[3:2]):2'b00 ;
-    assign B = video_active ? (buffer[w_counterh_outer] ? AL_COLOR[1:0] : BG_COLOR[1:0]):2'b00 ;
+    // assign R = video_active ? (buffer[w_counterh_outer] ? fg_color1[5:4] : bg_color1[5:4]):2'b00 ;
+    // assign G = video_active ? (buffer[w_counterh_outer] ? fg_color1[3:2] : bg_color1[3:2]):2'b00 ;
+    // assign B = video_active ? (buffer[w_counterh_outer] ? fg_color1[1:0] : bg_color1[1:0]):2'b00 ;
 
   
     // Suppress unused signals warning
-    wire _unused_ok_ = &{w_posedge_vmaxxed};
+    wire _unused_ok_ = &{w_posedge_vmaxxed,bg_color1[0],bg_color1[4],bg_color1[2],
+    framecounter_hit,hcountinner_count,hcountouter_hit};
   
   endmodule
   
@@ -147,6 +210,7 @@
     parameter CANVAS_COLS =32
   ) (
     input [CANVAS_COLS-1:0]current_buffer,
+    input [7:0] rule,
     output reg [CANVAS_COLS-1:0]next_buffer
   );
   
@@ -157,14 +221,14 @@
   
     for(i=1;i<CANVAS_COLS+1;i++) begin
       case({padder_buffer[i-1],padder_buffer[i],padder_buffer[i+1]})
-        3'b111: next_buffer[i-1] = 0;
-        3'b110: next_buffer[i-1] = 0;
-        3'b101: next_buffer[i-1] = 0;
-        3'b100: next_buffer[i-1] = 1;
-        3'b011: next_buffer[i-1] = 1;
-        3'b010: next_buffer[i-1] = 1;
-        3'b001: next_buffer[i-1] = 1;
-        3'b000: next_buffer[i-1] = 0;
+        3'b111: next_buffer[i-1] = rule[7];
+        3'b110: next_buffer[i-1] = rule[6];
+        3'b101: next_buffer[i-1] = rule[5];
+        3'b100: next_buffer[i-1] = rule[4];
+        3'b011: next_buffer[i-1] = rule[3];
+        3'b010: next_buffer[i-1] = rule[2];
+        3'b001: next_buffer[i-1] = rule[1];
+        3'b000: next_buffer[i-1] = rule[0];
       endcase
     end
   
@@ -224,7 +288,7 @@
 
   endmodule
 
-    module neg_edge_detect (
+module neg_edge_detect (
     input clk,
     input rst_n,
     input signal,

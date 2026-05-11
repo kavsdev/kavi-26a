@@ -9,35 +9,63 @@ You can also include images in this folder and reference them in the markdown. E
 
 ## How it works
 
-This is a Tiny Tapeout demoscene entry. It generates a 640x480 @ 60 Hz
-VGA signal and draws a 64x64 white square that bounces around the visible
-area on a dark-blue background, flipping its direction whenever it hits an
-edge of the screen.
+Katomata is a Tiny Tapeout **demoscene entry**: a 1D elementary cellular
+automata visualizer for VGA. It implements Stephen Wolfram's
+classification of *Elementary Cellular Automata* and continuously cycles
+through **all 256 rules (rule 0 through rule 255)**, drawing the time
+evolution of each rule directly on a 640x480 @ 60 Hz VGA frame.
 
-Internally the design contains:
+### Cellular automata, briefly
 
-- `hvsync_generator` (taken from the
-  [TinyTapeout vga-playground](https://github.com/TinyTapeout/vga-playground/blob/main/src/examples/common/hvsync_generator.v))
-  produces standard VGA sync pulses (active-low HSYNC and VSYNC), a
-  `display_on` strobe, and 10-bit `hpos`/`vpos` pixel coordinates.
-- A bouncing-box state machine that updates the box's `(x, y)` position
-  by 2 pixels per frame (on the last pixel of each frame) and reverses
-  direction when an edge is reached.
-- A pixel pipeline that outputs white inside the box, dark blue outside
-  it, and black during blanking, mapped to the TinyVGA Pmod's 6-bit RGB
-  pinout.
+A 1D elementary cellular automaton is a row of binary cells that evolves
+in discrete steps. The next state of each cell is decided by its own
+state and that of its two immediate neighbours - three bits in, one bit
+out, so 2^3 = 8 input patterns and one output bit per pattern. Packing
+those 8 output bits into a byte gives 2^8 = 256 possible "rules",
+numbered 0-255. Rule 30 (the default starting rule here) is famously
+chaotic; rule 90 produces a Sierpinski triangle; rule 110 is Turing
+complete.
+
+### What you see on screen
+
+- A row of **32 cells** spans the visible width of the frame (each cell
+  is 20x20 pixels).
+- Each successive row of the screen is the **next generation** of the
+  automaton, computed combinationally from the row above by the
+  `automata_engine` module using the current rule byte.
+- The active rule is held for **100 frames (~1.67 s)**, then advances
+  by one. After rule 255 it wraps back to rule 0.
+- Halfway through each rule's display the seed pattern is inverted, so
+  every rule is shown both starting from a single black cell on white
+  and a single white cell on black.
+- Foreground/background colors are derived from the current rule byte,
+  so each of the 256 rules has a distinct look.
+- The bottom 20-pixel strip is a **rule indicator**: it shows the
+  current rule number in binary as 8 large cells, MSB on the left.
+
+### Modules
+
+- `tt_um_katomata` (top): VGA pipeline, framing logic, rule sequencer,
+  color mapping.
+- `hvsync_generator`: standard 640x480 @ 60 Hz horizontal/vertical sync
+  generator (with an added `vmaxxed` end-of-frame strobe).
+- `automata_engine`: pure-combinational 1->1 row update for the
+  selected rule byte.
+- `counter_gen`, `pos_edge_detect`, `neg_edge_detect`: small reusable
+  helpers.
 
 ## How to test
 
 1. Plug a [TinyVGA Pmod](https://github.com/mole99/tiny-vga) into the
    output Pmod connector of the Tiny Tapeout demo board.
-2. Drive the design with a 25.175 MHz pixel clock (or run the on-board
-   clock generator at that frequency).
-3. Connect a VGA monitor; you should see a white square bouncing around
-   on a dark-blue background.
+2. Drive `clk` with a **25.175 MHz** pixel clock.
+3. Hold `rst_n` low briefly to reset, then release.
+4. Connect a VGA monitor. You should see the cellular automata rules
+   scrolling top-to-bottom, with the rule indicator strip across the
+   bottom of the screen advancing roughly every 1.67 seconds.
 
-There are no input pins to drive - the demo runs entirely from the clock
-and the active-low reset.
+There are no input pins to drive - all 8 `ui_in` and 8 `uio_in` bits
+are unused.
 
 ## External hardware
 
