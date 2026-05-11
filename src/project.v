@@ -83,10 +83,10 @@
 
 
 
-    counter_gen #(.MAXVAL(CELL_WIDTH))  hcountinner (.clk(clk),.rst_n(rst_n),.enable(video_active),.count(hcountinner_count),.hit(w_counterh_inner_hit));
-    counter_gen #(.MAXVAL(CANVAS_COLS)) hcountouter (.clk(clk),.rst_n(rst_n),.enable(w_counterh_inner_hit),.count(w_counterh_outer),.hit(hcountouter_hit));
+    counter_gen hcountinner (.clk(clk),.rst_n(rst_n),.maxval(5'd19),.enable(video_active),.count(hcountinner_count),.hit(w_counterh_inner_hit));
+    counter_gen hcountouter (.clk(clk),.rst_n(rst_n),.maxval(5'd31),.enable(w_counterh_inner_hit),.count(w_counterh_outer),.hit(hcountouter_hit));
     // counter_gen #(.MAXVAL(CELL_WIDTH))  offsetcounter (.clk(clk),.rst_n(rst_n),.enable(posedge_vsync),.count(offset_count),.hit(w_offset_hit));
-    counter_gen #(.MAXVAL(MAXFRAME),.WIDTH(10))  framecounter (.clk(clk),.rst_n(rst_n),.enable(w_posedge_vmaxxed),.count(frame_count),.hit(framecounter_hit));
+    counter_gen #(.WIDTH(10))  framecounter (.clk(clk),.rst_n(rst_n),.maxval(MAXFRAME-1'd1),.enable(w_posedge_vmaxxed),.count(frame_count),.hit(framecounter_hit));
 
 
 
@@ -238,11 +238,11 @@
 
   module counter_gen #(
     parameter WIDTH = 5,
-    parameter [WIDTH-1:0] MAXVAL = 5'd20,
     parameter [WIDTH-1:0] RESETVAL = 0
   )(
     input clk,
     input rst_n,
+    input [WIDTH-1:0] maxval,
     input enable,
     output reg [WIDTH-1:0] count,
     output hit
@@ -253,7 +253,7 @@
     if(~rst_n) count <=RESETVAL;
     else begin
       if(enable) begin
-        if(count ==MAXVAL-1)begin
+        if(count ==maxval)begin
           count <= RESETVAL;
         end
         else
@@ -263,7 +263,7 @@
     end
   end
 
-  assign hit = count == MAXVAL-1 ? 1:0;
+  assign hit = count == maxval ? 1:0;
 
   endmodule
 

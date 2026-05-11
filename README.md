@@ -8,6 +8,8 @@ VGA frame. The design continuously cycles through **all 256 rules
 (rule 0 through rule 255)**, displaying the time evolution of each rule
 for roughly 1.67 seconds before advancing to the next one.
 
+NOTE: The first rule after reset is *rule 30* since it is the most wellknown and can be used to check the correctness in the first frame itself.
+
 - Top module: `tt_um_katomata`
 - Pixel clock: 25.175 MHz
 - Output: [TinyVGA Pmod](https://github.com/mole99/tiny-vga) (6-bit RGB + HSYNC + VSYNC)
